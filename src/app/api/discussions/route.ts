@@ -2,6 +2,31 @@ import { NextResponse } from 'next/server';
 import { ApiError, getAuthed, handle, readJson } from '@/lib/api';
 import { parseTags } from '@/lib/utils';
 import { discussionSchema, firstIssue } from '@/lib/validation';
+import { isDiscussionSort, listDiscussions } from '@/lib/minds/queries';
+
+/**
+ * GET /api/discussions?q=&category=&tag=&sort=&authorId=&limit=
+ * Public list endpoint used by the MINDS feed, search and trending views.
+ */
+export async function GET(req: Request) {
+  return handle(async () => {
+    const { supabase } = await getAuthed();
+    const url = new URL(req.url);
+    const sortParam = url.searchParams.get('sort');
+    const limitParam = Number.parseInt(url.searchParams.get('limit') ?? '40', 10);
+
+    const items = await listDiscussions(supabase, {
+      q: url.searchParams.get('q'),
+      category: url.searchParams.get('category'),
+      tag: url.searchParams.get('tag'),
+      authorId: url.searchParams.get('authorId'),
+      sort: isDiscussionSort(sortParam) ? sortParam : 'recent',
+      limit: Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 40,
+    });
+
+    return NextResponse.json({ items });
+  });
+}
 
 export async function POST(req: Request) {
   return handle(async () => {
